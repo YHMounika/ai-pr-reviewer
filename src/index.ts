@@ -15,13 +15,26 @@ async function run(): Promise<void> {
   }
 
   const octokit = getOctokit(token);
-  // PR comments use the "issues" API because every PR is also an issue
+
+  // Ask GitHub for the PR as a plain-text diff instead of JSON
+  const response = await octokit.rest.pulls.get({
+    ...context.repo,
+    pull_number: pr.number,
+    mediaType: { format: "diff" },
+  });
+  const diff = response.data as unknown as string;
+
+  const fileCount = (diff.match(/^diff --git /gm) ?? []).length;
+  const lineCount = diff.split("\n").length;
+
+  // Show the diff in the Actions log
+  core.info(diff);
+
   await octokit.rest.issues.createComment({
     ...context.repo,
     issue_number: pr.number,
-    body: "hello",
+    body: `Fetched the diff: ${fileCount} file(s), ${lineCount} line(s).`,
   });
-  core.info(`Commented on PR #${pr.number}`);
 }
 
 run().catch((error) => core.setFailed(String(error)));
